@@ -31,7 +31,16 @@
       </header>
       <div class="chat-body">
         <div id="conversation" role="log" aria-live="polite"></div>
-        <div id="choices"></div>
+        <form id="filters" class="district-form">
+          <label>메뉴<select id="dish" required></select></label>
+          <label>서울 지역<select id="district" required></select></label>
+          <button type="submit" class="primary">식당 찾기</button>
+        </form>
+        <form id="composer" class="district-form">
+          <label class="sr-only" for="chat-input">채팅 메시지</label>
+          <input id="chat-input" maxlength="150" required placeholder="예: 마포구에서 라멘 찾아줘">
+          <button type="submit" class="primary">보내기</button>
+        </form>
       </div>
     </section>
     <footer>지도 검색 · Google Maps</footer>

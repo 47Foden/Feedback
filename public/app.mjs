@@ -1,9 +1,14 @@
-import { cuisines, districts } from './catalog.mjs';
+import { cuisines, dishes, districts } from './catalog.mjs';
 
 const conversation = document.querySelector('#conversation');
-const choices = document.querySelector('#choices');
+const filters = document.querySelector('#filters');
+const composer = document.querySelector('#composer');
+const dishSelect = document.querySelector('#dish');
+const districtSelect = document.querySelector('#district');
+const input = document.querySelector('#chat-input');
 const reset = document.querySelector('#reset');
 let activeSearch;
+let lastSearch;
 
 function element(tag, content, className) {
   const node = document.createElement(tag);
@@ -16,48 +21,11 @@ function message(text, user = false) {
   return conversation.appendChild(element('p', text, user ? 'bubble user' : 'bubble'));
 }
 
-function start(focus = false) {
-  activeSearch?.abort();
-  activeSearch = undefined;
-  conversation.replaceChildren();
-  choices.replaceChildren();
-  reset.hidden = true;
-  message('안녕하세요! 오늘은 어떤 음식이 당기세요?');
-  const grid = choices.appendChild(element('div', '', 'cuisines'));
-
-  for (const [name, cuisine] of Object.entries(cuisines)) {
-    const button = grid.appendChild(element('button', '', 'cuisine'));
-    const icon = element('span', cuisine.icon, 'food-icon');
-    icon.setAttribute('aria-hidden', 'true');
-    button.append(icon, element('strong', name), element('small', cuisine.detail));
-    button.addEventListener('click', () => chooseDistrict(name));
-  }
-
-  if (focus) grid.firstElementChild.focus();
-}
-
-function chooseDistrict(cuisine) {
-  reset.hidden = false;
-  message(cuisine, true);
-  message('서울 어느 구에서 식사할까요?');
-  const form = element('form', '', 'district-form');
-  const label = element('label', '서울 지역', 'sr-only');
-  label.htmlFor = 'district';
-  const select = element('select', '');
-  select.id = 'district';
-  select.required = true;
-  const placeholder = new Option('지역을 선택해 주세요', '', true, true);
-  placeholder.disabled = true;
-  select.add(placeholder);
-  for (const district of districts) select.add(new Option(district, district));
-  const submit = element('button', '추천 받기', 'primary');
-  form.append(label, select, submit);
-  choices.replaceChildren(form);
-  select.focus();
-  form.addEventListener('submit', event => {
-    event.preventDefault();
-    search(cuisine, select.value);
-  });
+function populate(select, placeholder, values) {
+  const option = new Option(placeholder, '', true, true);
+  option.disabled = true;
+  select.add(option);
+  for (const value of values) select.add(new Option(value, value));
 }
 
 function mapsLink(query) {
@@ -75,48 +43,115 @@ function link(text, href) {
   return anchor;
 }
 
-function renderRecommendations(answer, sources) {
-  const response = element('div', '', 'recommendations');
-  response.append(element('p', answer, 'recommendation-text'));
-  response.append(element('h3', '검색 출처'));
-  const list = response.appendChild(element('ul', ''));
-  for (const { title, url } of sources) {
-    list.appendChild(element('li', '')).append(link(title || new URL(url).hostname, url));
+function renderResults(restaurants) {
+  const list = element('ul', '', 'result-cards');
+  for (const restaurant of restaurants.slice(0, 3)) {
+    const card = list.appendChild(element('li', '', 'result-card'));
+    card.append(
+      element('h3', restaurant.name),
+      element('p', restaurant.menu, 'result-menu'),
+      element('p', restaurant.address),
+      link('Google 지도에서 보기', mapsLink(`${restaurant.name} ${restaurant.address}`)),
+      link('메뉴 출처', restaurant.source),
+    );
   }
-  conversation.append(response);
+  conversation.append(list);
 }
 
-async function search(cuisine, district) {
+async function search(dish, district) {
+  activeSearch?.controller.abort();
+  activeSearch?.pending.remove();
+  conversation.querySelector('.result-cards')?.remove();
   const controller = new AbortController();
-  activeSearch = controller;
-  choices.replaceChildren();
-  message(district, true);
-  const heading = message(`${district}에서 먹기 좋은 ${cuisine} 메뉴를 골라봤어요.`);
-  heading.tabIndex = -1;
-  heading.focus();
-  const menu = conversation.appendChild(element('ul', '', 'dishes'));
-  for (const dish of cuisines[cuisine].dishes) menu.append(element('li', dish));
-  conversation.append(element('p', '추천 메뉴예요. 실제 판매 메뉴는 식당 상세 정보에서 확인해 주세요.', 'note'));
-  choices.append(link(`Google 지도에서 ${district} ${cuisine} 검색`, mapsLink(`서울 ${district} ${cuisine} 식당`)));
-  const status = message('웹에서 식당을 찾고 있어요…');
+  const pending = message(`${district}에서 ${dish} 식당을 찾고 있어요…`);
+  activeSearch = { controller, pending };
+  lastSearch = { dish, district };
+  reset.hidden = false;
   try {
-    const params = new URLSearchParams({ cuisine, district });
+    const params = new URLSearchParams({ dish, district });
     const response = await fetch(`/api/restaurants?${params}`, { signal: controller.signal });
     const result = await response.json();
     if (controller.signal.aborted) return;
-    if (!response.ok) throw new Error(result.error);
-    status.remove();
-    if (result.answer) {
-      renderRecommendations(result.answer, result.sources);
+    if (!response.ok) {
+      message(result.error || '검색에 문제가 생겼어요.');
+    } else if (result.restaurants.length) {
+      renderResults(result.restaurants);
     } else {
-      message('출처로 확인된 식당을 찾지 못했어요.');
+      message('주소와 메뉴가 확인된 식당을 찾지 못했어요.');
     }
-  } catch (error) {
+  } catch {
     if (controller.signal.aborted) return;
-    status.remove();
-    message(error instanceof SyntaxError ? '지금은 실시간 식당 목록을 불러올 수 없어요.' : error.message || '식당을 불러오지 못했어요.');
+    message('식당 목록을 불러오지 못했어요.');
+  } finally {
+    if (!controller.signal.aborted) {
+      pending.remove();
+      activeSearch = undefined;
+      const fallback = element('p', '');
+      fallback.append(link(`Google 지도에서 ${district} ${dish} 검색`, mapsLink(`서울 ${district} ${dish}`)));
+      conversation.append(fallback);
+    }
   }
 }
 
-reset.addEventListener('click', () => start(true));
+populate(dishSelect, '메뉴 선택', dishes);
+populate(districtSelect, '서울 지역 선택', districts);
+
+filters.addEventListener('submit', event => {
+  event.preventDefault();
+  message(`${districtSelect.value}에서 ${dishSelect.value} 찾아줘`, true);
+  search(dishSelect.value, districtSelect.value);
+});
+
+composer.addEventListener('submit', event => {
+  event.preventDefault();
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  message(text, true);
+  reset.hidden = false;
+
+  const compact = text.replace(/\s+/g, '');
+  const requestedDish = dishes.find(dish => compact.includes(dish));
+  // Prefer longer district names so, for example, 성북구 cannot be read as 북구.
+  const requestedDistrict = [...districts].sort((a, b) => b.length - a.length)
+    .find(district => compact.includes(district));
+  const requestedCuisine = Object.keys(cuisines).find(cuisine => compact.includes(cuisine));
+
+  if (requestedDistrict) districtSelect.value = requestedDistrict;
+  if (requestedDish) dishSelect.value = requestedDish;
+  if (requestedCuisine && !requestedDish) {
+    dishSelect.value = '';
+    message(`${requestedCuisine} 메뉴 중 ${cuisines[requestedCuisine].dishes.join(', ')}에서 골라주세요.`);
+    return;
+  }
+  if (!requestedDish && !requestedDistrict) {
+    if (lastSearch && /^(다시|재검색)(해줘|해주세요)?[.!?]?$/.test(compact)) {
+      search(lastSearch.dish, lastSearch.district);
+      return;
+    }
+    message('메뉴나 서울 지역을 알려주세요. 예를 들어 “라멘으로 바꿔줘”, “종로구에서”, “다시”라고 할 수 있어요.');
+    return;
+  }
+  if (dishSelect.value && districtSelect.value) {
+    search(dishSelect.value, districtSelect.value);
+  } else {
+    message(dishSelect.value ? '서울 어느 구에서 찾을까요?' : '어떤 메뉴를 찾을까요?');
+  }
+});
+
+function start() {
+  activeSearch?.controller.abort();
+  activeSearch = undefined;
+  lastSearch = undefined;
+  filters.reset();
+  composer.reset();
+  conversation.replaceChildren();
+  reset.hidden = true;
+  message('메뉴와 서울 지역을 골라주세요. 채팅으로도 찾을 수 있어요.');
+}
+
+reset.addEventListener('click', () => {
+  start();
+  dishSelect.focus();
+});
 start();

@@ -10,3 +10,5 @@ export const cuisines = {
   양식: { icon: '🍝', dishes: ['파스타', '피자', '스테이크'], detail: '기분 전환이 필요한 날' },
   일식: { icon: '🍣', dishes: ['초밥', '라멘', '돈카츠'], detail: '깔끔하게 즐기는 한 끼' },
 };
+
+export const dishes = Object.values(cuisines).flatMap(cuisine => cuisine.dishes);
