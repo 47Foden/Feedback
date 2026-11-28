@@ -12,47 +12,45 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: '음식 종류와 서울 지역을 확인해 주세요.' });
   }
 
-  const key = process.env.GOOGLE_PLACES_API_KEY;
+  const key = process.env.OPENAI_API_KEY;
   if (!key) {
-    return res.status(503).json({ error: '실시간 식당 목록은 현재 연결되어 있지 않아요.' });
+    return res.status(503).json({ error: '아래 Google 지도 링크에서 식당을 바로 찾아보세요.' });
   }
 
-  const { type } = cuisines[cuisine];
-  // Places lists distinct types for several dishes normally grouped under Japanese cuisine.
-  const strictTypeFiltering = cuisine === '한식' || cuisine === '중식';
   try {
-    const response = await fetch('https://places.googleapis.com/v1/places:searchText', {
+    const response = await fetch('https://api.openai.com/v1/responses', {
       method: 'POST',
       headers: {
+        Authorization: `Bearer ${key}`,
         'Content-Type': 'application/json',
-        'X-Goog-Api-Key': key,
-        'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.businessStatus,places.attributions',
       },
       body: JSON.stringify({
-        textQuery: `서울특별시 ${district} ${cuisine} 식당`,
-        ...(strictTypeFiltering && { includedType: type, strictTypeFiltering }),
-        languageCode: 'ko',
-        regionCode: 'KR',
-        pageSize: 20,
+        model: 'gpt-4.1-mini',
+        tools: [{ type: 'web_search' }],
+        tool_choice: 'required',
+        input: `웹에서 서울특별시 ${district}에 있는 ${cuisine} 식당을 찾아 주세요. 서울 ${district} 소재를 출처로 확인할 수 있는 식당만 최대 3곳을 추천해 주세요. 한국어로 식당명, 주소, 출처에서 확인한 메뉴를 평문으로 작성하고 각 식당에 출처를 인용하세요. 확인되지 않은 영업 상태, 평점, 메뉴는 쓰지 마세요. 찾지 못하면 확인된 식당이 없다고 쓰세요.`,
+        max_output_tokens: 1100,
+        store: false,
       }),
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(24000),
     });
 
     if (!response.ok) {
-      console.error('Google Places error', response.status);
-      return res.status(502).json({ error: 'Google 지도에서 식당 정보를 가져오지 못했어요.' });
+      console.error('OpenAI restaurant search error', response.status);
+      return res.status(502).json({ error: '식당 검색에 실패했어요. 아래 Google 지도 링크를 이용해 주세요.' });
     }
 
-    const { places = [] } = await response.json();
-    const addressPattern = new RegExp(`(?:^|\\s)(?:서울특별시|서울시|서울)\\s+${district}(?:\\s|$)`);
-    const restaurants = places
-      .filter(place => place.displayName?.text && addressPattern.test(place.formattedAddress ?? '') &&
-        place.businessStatus === 'OPERATIONAL')
-      .slice(0, 6);
-
-    return res.status(200).json({ restaurants });
+    const result = await response.json();
+    const parts = result.output.filter(item => item.type === 'message')
+      .flatMap(item => item.content.filter(part => part.type === 'output_text'));
+    const citations = parts.flatMap(part => part.annotations ?? [])
+      .filter(annotation => annotation.type === 'url_citation' && /^https:\/\//i.test(annotation.url));
+    const sources = [...new Map(citations.map(({ url, title }) => [url, { url, title }])).values()];
+    const answer = parts.map(part => part.text).join('\n').trim();
+    if (!answer || sources.length === 0) return res.status(200).json({ answer: '', sources: [] });
+    return res.status(200).json({ answer, sources });
   } catch (error) {
-    console.error('Google Places request failed', error.name);
-    return res.status(502).json({ error: 'Google 지도에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.' });
+    console.error('OpenAI restaurant search failed', error.name);
+    return res.status(502).json({ error: '식당 검색에 실패했어요. 아래 Google 지도 링크를 이용해 주세요.' });
   }
 }

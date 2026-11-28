@@ -5,8 +5,8 @@ export const districts = [
 ];
 
 export const cuisines = {
-  한식: { icon: '🍚', type: 'korean_restaurant', dishes: ['비빔밥', '제육볶음', '된장찌개'], detail: '든든한 한 끼' },
-  중식: { icon: '🥟', type: 'chinese_restaurant', dishes: ['짜장면', '짬뽕', '탕수육'], detail: '입맛 당기는 한 접시' },
-  양식: { icon: '🍝', type: 'restaurant', dishes: ['파스타', '피자', '스테이크'], detail: '기분 전환이 필요한 날' },
-  일식: { icon: '🍣', type: 'japanese_restaurant', dishes: ['초밥', '라멘', '돈카츠'], detail: '깔끔하게 즐기는 한 끼' },
+  한식: { icon: '🍚', dishes: ['비빔밥', '제육볶음', '된장찌개'], detail: '든든한 한 끼' },
+  중식: { icon: '🥟', dishes: ['짜장면', '짬뽕', '탕수육'], detail: '입맛 당기는 한 접시' },
+  양식: { icon: '🍝', dishes: ['파스타', '피자', '스테이크'], detail: '기분 전환이 필요한 날' },
+  일식: { icon: '🍣', dishes: ['초밥', '라멘', '돈카츠'], detail: '깔끔하게 즐기는 한 끼' },
 };
