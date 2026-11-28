@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="먹고 싶은 음식과 서울 지역을 고르면 식당과 메뉴를 추천해 드려요.">
+  <title>서울한입 | 서울 식당 추천</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="/" class="brand"><span class="brand-icon" aria-hidden="true">🍴</span> 서울한입</a>
+      <span class="location">서울특별시</span>
+    </div>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <h1 id="title">오늘 서울에서<br><em>뭐 먹지?</em></h1>
+        <p>먹고 싶은 음식과 동네를 고르면<br>메뉴와 근처 식당을 찾아드려요.</p>
+      </div>
+      <div class="illustration" aria-hidden="true"><span>🍜</span></div>
+    </section>
+    <section class="chat" aria-label="음식점 추천 챗봇">
+      <header class="chat-header">
+        <span class="avatar" aria-hidden="true">🍴</span>
+        <h2>한입 챗봇</h2>
+        <button type="button" id="reset" hidden>처음부터</button>
+      </header>
+      <div class="chat-body">
+        <div id="conversation" role="log" aria-live="polite"></div>
+        <div id="choices"></div>
+      </div>
+    </section>
+    <footer>식당 정보 출처 · Google Maps</footer>
+  </main>
+</body>
+</html>
