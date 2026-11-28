@@ -21,6 +21,8 @@
 
 서버가 검사하는 범위는 주소 문자열과 검색 응답에 포함된 출처 URL입니다. 출처 페이지의 메뉴 해석은 모델에 의존하며, 결과 순서는 별점이나 거리 기준으로 재정렬하지 않습니다. 영업시간과 실제 메뉴는 방문 전에 식당에서 확인할 수 있습니다.
 
+public/catalog.mjs에 미리 정의된 메뉴 목록(dishes)과 서울 자치구 목록(districts)이 있고, 채팅에서 공백을 제거한 뒤 두 목록을 각각 includes()로 확인-api/restaurant.mjs
+
 [OpenAI 웹 검색 도구 문서](https://platform.openai.com/docs/guides/tools-web-search)
 
 ## 로컬 실행
